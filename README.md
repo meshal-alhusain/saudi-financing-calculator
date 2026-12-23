@@ -2,7 +2,7 @@
 
 A web page in Arabic and English that shows what a flat-rate financing offer really costs per year.
 
-**[Open the live calculator](https://myedumitch-eng.github.io/saudi-financing-calculator/)**
+**[Open the live calculator](https://meshal-alhusain.github.io/saudi-financing-calculator/)**
 
 ![Calculator in Arabic](docs/screenshot.png)
 
