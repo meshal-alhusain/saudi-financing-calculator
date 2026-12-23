@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>حاسبة التمويل</title>
+<style>
+:root{--ink:#14251f;--mute:#5b6b64;--line:#d5ddd8;--bg:#f3f6f4;--card:#fff;--main:#0b6b57;--warm:#c2571a}
+@media(prefers-color-scheme:dark){:root{--ink:#e8efeb;--mute:#a3b2ab;--line:#33423b;--bg:#101815;--card:#18231e;--main:#54c3a6;--warm:#f0965a}}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 system-ui,"Segoe UI",Tahoma,sans-serif}
+main{max-width:880px;margin:auto;padding:28px 18px 48px}header{display:flex;justify-content:space-between;align-items:start;gap:16px}
+h1{font-size:1.7rem;margin:0;line-height:1.3}h2{font-size:1.1rem;margin:32px 0 8px}p{margin:6px 0;color:var(--mute)}
+button{font:inherit;color:var(--main);background:none;border:1px solid var(--main);border-radius:8px;padding:6px 14px;cursor:pointer}
+form{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:14px;margin:22px 0}
+label{font-size:.92rem}input{width:100%;font:inherit;margin-top:4px;padding:10px 12px;border:1px solid var(--line);border-radius:8px;background:var(--card);color:inherit}
+:focus-visible{outline:3px solid var(--warm);outline-offset:2px}
+.out{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:20px}
+.pair{display:flex;flex-wrap:wrap;gap:8px 44px}.pair b{display:block;font-size:2rem;line-height:1.25;font-variant-numeric:tabular-nums}
+.quoted b{color:var(--mute)}.real b{color:var(--warm)}
+dl{display:grid;grid-template-columns:1fr auto;gap:6px 16px;margin:18px 0 0;padding-top:14px;border-top:1px solid var(--line)}
+dd{margin:0;font-variant-numeric:tabular-nums}.wrap{overflow-x:auto}
+table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}th,td{padding:8px 10px;text-align:start;border-bottom:1px solid var(--line)}
+#error{color:var(--warm);min-height:1.6em}
+</style>
+</head>
+<body><main>
+<header><div><h1 data-t="title"></h1><p data-t="intro"></p></div><button id="lang" type="button"></button></header>
+<form>
+<label><span data-t="amount"></span><input id="amount" type="number" min="1" value="100000" inputmode="decimal"></label>
+<label><span data-t="rate"></span><input id="rate" type="number" min="0" step="0.01" value="3" inputmode="decimal"></label>
+<label><span data-t="months"></span><input id="months" type="number" min="1" max="480" value="60" inputmode="numeric"></label>
+<label><span data-t="fees"></span><input id="fees" type="number" min="0" value="1000" inputmode="decimal"></label>
+</form>
+<div id="error" role="alert"></div>
+<section class="out" aria-live="polite" id="out">
+<div class="pair"><div class="quoted"><span data-t="quoted"></span><b id="q"></b></div><div class="real"><span data-t="real"></span><b id="r"></b></div></div>
+<dl><dt data-t="pay"></dt><dd id="pay"></dd><dt data-t="profit"></dt><dd id="profit"></dd><dt data-t="total"></dt><dd id="total"></dd></dl>
+</section>
+<h2 data-t="yearly"></h2>
+<div class="wrap"><table><thead><tr><th data-t="year"></th><th data-t="toProfit"></th><th data-t="toPrincipal"></th><th data-t="left"></th></tr></thead><tbody id="rows"></tbody></table></div>
+<p data-t="note"></p>
+</main>
+<script type="module">
+import { flatPayment, impliedRate, schedule } from "./finance.js";
+const T = {
+ ar:{title:"كم يكلفك التمويل فعلاً؟",intro:"النسبة الثابتة تُحسب على كامل المبلغ طوال المدة، فتبدو أقل من التكلفة الفعلية.",amount:"مبلغ التمويل (ريال)",rate:"النسبة الثابتة السنوية (%)",months:"المدة (بالأشهر)",fees:"الرسوم المخصومة مقدماً (ريال)",quoted:"النسبة المعلنة",real:"التكلفة السنوية الفعلية",pay:"القسط الشهري",profit:"إجمالي الأرباح والرسوم",total:"إجمالي ما تدفعه",yearly:"أين يذهب القسط كل سنة؟",year:"السنة",toProfit:"للأرباح",toPrincipal:"لأصل المبلغ",left:"المتبقي",note:"الجدول يوزع الأرباح على الرصيد المتناقص بدون الرسوم. الحاسبة تعليمية، وأرقام جهة التمويل هي المرجع.",bad:"تأكد من الأرقام: المبلغ أكبر من الرسوم، والمدة عدد صحيح من 1 إلى 480.",lang:"English",sar:" ريال"},
+ en:{title:"What does the financing really cost?",intro:"A flat rate is charged on the full amount for the whole term, so it looks lower than the real cost.",amount:"Amount (SAR)",rate:"Flat yearly rate (%)",months:"Term (months)",fees:"Fees deducted upfront (SAR)",quoted:"Quoted rate",real:"Real yearly cost",pay:"Monthly payment",profit:"Total profit and fees",total:"Total you pay",yearly:"Where each year's payments go",year:"Year",toProfit:"To profit",toPrincipal:"To principal",left:"Balance left",note:"The table spreads profit over the falling balance and leaves fees out. This is a learning tool; the lender's own figures are the reference.",bad:"Check the numbers: the amount must exceed the fees, and the term must be a whole number from 1 to 480.",lang:"العربية",sar:" SAR"}};
+const $ = id => document.getElementById(id);
+let lang = "ar";
+const num = (x, d = 0) => x.toLocaleString("en-US", { minimumFractionDigits: d, maximumFractionDigits: d });
+function render() {
+  const t = T[lang];
+  document.documentElement.lang = lang; document.documentElement.dir = lang === "ar" ? "rtl" : "ltr"; document.title = t.title;
+  document.querySelectorAll("[data-t]").forEach(e => (e.textContent = t[e.dataset.t])); $("lang").textContent = t.lang;
+  const [amount, rate, months, fees] = ["amount", "rate", "months", "fees"].map(i => $(i).valueAsNumber);
+  const ok = amount > 0 && rate >= 0 && fees >= 0 && fees < amount && Number.isInteger(months) && months >= 1 && months <= 480;
+  $("error").textContent = ok ? "" : t.bad; $("out").hidden = !ok; $("rows").replaceChildren(); if (!ok) return;
+  const pay = flatPayment(amount, rate / 100, months);
+  $("q").textContent = num(rate, 2) + "%"; $("r").textContent = num(impliedRate(amount - fees, pay, months) * 100, 2) + "%";
+  $("pay").textContent = num(pay, 2) + t.sar; $("profit").textContent = num(pay * months - amount + fees) + t.sar; $("total").textContent = num(pay * months) + t.sar;
+  const plan = schedule(amount, impliedRate(amount, pay, months), months);
+  for (let i = 0; i < months; i += 12) {
+    const y = plan.slice(i, i + 12), sum = k => y.reduce((s, r) => s + r[k], 0), tr = document.createElement("tr");
+    for (const v of [i / 12 + 1, num(sum("profit")), num(sum("principal")), num(y.at(-1).balance)]) tr.append(Object.assign(document.createElement("td"), { textContent: v }));
+    $("rows").append(tr);
+  }
+}
+document.querySelector("form").addEventListener("input", render);
+document.querySelector("form").addEventListener("submit", e => e.preventDefault());
+$("lang").addEventListener("click", () => { lang = lang === "ar" ? "en" : "ar"; render(); });
+render();
+</script>
+</body></html>
