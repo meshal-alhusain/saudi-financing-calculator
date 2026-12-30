@@ -40,7 +40,7 @@ table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}th,t
 <p data-t="note"></p>
 </main>
 <script type="module">
-import { flatPayment, impliedRate, schedule } from "./finance.js";
+import { flatPayment, impliedRate, schedule, effectiveRate } from "./finance.js";
 const T = {
  ar:{title:"كم يكلفك التمويل فعلاً؟",intro:"النسبة الثابتة تُحسب على كامل المبلغ طوال المدة، فتبدو أقل من التكلفة الفعلية.",amount:"مبلغ التمويل (ريال)",rate:"النسبة الثابتة السنوية (%)",months:"المدة (بالأشهر)",fees:"الرسوم المخصومة مقدماً (ريال)",quoted:"النسبة المعلنة",real:"التكلفة السنوية الفعلية",pay:"القسط الشهري",profit:"إجمالي الأرباح والرسوم",total:"إجمالي ما تدفعه",yearly:"أين يذهب القسط كل سنة؟",year:"السنة",toProfit:"للأرباح",toPrincipal:"لأصل المبلغ",left:"المتبقي",note:"الجدول يوزع الأرباح على الرصيد المتناقص بدون الرسوم. الحاسبة تعليمية، وأرقام جهة التمويل هي المرجع.",bad:"تأكد من الأرقام: المبلغ أكبر من الرسوم، والمدة عدد صحيح من 1 إلى 480.",lang:"English",sar:" ريال"},
  en:{title:"What does the financing really cost?",intro:"A flat rate is charged on the full amount for the whole term, so it looks lower than the real cost.",amount:"Amount (SAR)",rate:"Flat yearly rate (%)",months:"Term (months)",fees:"Fees deducted upfront (SAR)",quoted:"Quoted rate",real:"Real yearly cost",pay:"Monthly payment",profit:"Total profit and fees",total:"Total you pay",yearly:"Where each year's payments go",year:"Year",toProfit:"To profit",toPrincipal:"To principal",left:"Balance left",note:"The table spreads profit over the falling balance and leaves fees out. This is a learning tool; the lender's own figures are the reference.",bad:"Check the numbers: the amount must exceed the fees, and the term must be a whole number from 1 to 480.",lang:"العربية",sar:" SAR"}};
@@ -55,7 +55,7 @@ function render() {
   const ok = amount > 0 && rate >= 0 && fees >= 0 && fees < amount && Number.isInteger(months) && months >= 1 && months <= 480;
   $("error").textContent = ok ? "" : t.bad; $("out").hidden = !ok; $("rows").replaceChildren(); if (!ok) return;
   const pay = flatPayment(amount, rate / 100, months);
-  $("q").textContent = num(rate, 2) + "%"; $("r").textContent = num(impliedRate(amount - fees, pay, months) * 100, 2) + "%";
+  $("q").textContent = num(rate, 2) + "%"; $("r").textContent = num(effectiveRate(impliedRate(amount - fees, pay, months)) * 100, 2) + "%";
   $("pay").textContent = num(pay, 2) + t.sar; $("profit").textContent = num(pay * months - amount + fees) + t.sar; $("total").textContent = num(pay * months) + t.sar;
   const plan = schedule(amount, impliedRate(amount, pay, months), months);
   for (let i = 0; i < months; i += 12) {

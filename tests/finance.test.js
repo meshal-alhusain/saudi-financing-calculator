@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { payment, flatPayment, impliedRate, schedule } from "../finance.js";
+import { payment, flatPayment, impliedRate, effectiveRate, schedule } from "../finance.js";
 
 const near = (a, b, e = 0.01) => assert.ok(Math.abs(a - b) < e, `${a} is not close to ${b}`);
 
@@ -12,6 +12,11 @@ test("implied rate reverses the payment formula", () =>
 test("a flat rate costs more than it looks", () => {
   const real = impliedRate(100000, flatPayment(100000, 0.03, 60), 60);
   assert.ok(real > 0.055 && real < 0.057, String(real));
+});
+test("effective rate matches the discount rate in SAMA's APR formula", () => {
+  const pay = flatPayment(100000, 0.03, 60), x = effectiveRate(impliedRate(100000, pay, 60));
+  near(x, 0.0579, 0.00005);
+  near(Array.from({ length: 60 }, (_, i) => pay / (1 + x) ** ((i + 1) / 12)).reduce((a, b) => a + b), 100000);
 });
 test("fees raise the implied rate", () => {
   const pay = flatPayment(100000, 0.03, 60);

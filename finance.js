@@ -28,6 +28,9 @@ export function impliedRate(received, monthlyPayment, months) {
   return (low + high) / 2;
 }
 
+/** Yearly rate with compounding, the basis of the APR in SAMA rule 45025707 (Article 6). */
+export const effectiveRate = nominal => (1 + nominal / 12) ** 12 - 1;
+
 /** Month-by-month split of each payment into profit and principal. */
 export function schedule(principal, annualRate, months) {
   const pay = payment(principal, annualRate, months);
